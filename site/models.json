@@ -1,0 +1,66 @@
+{
+  "base": "https://models.pebblestoclouds.com",
+  "note": "hop = 오디오 샘플 수 / latent 프레임 수. noise.encode / noise.decode = randn 채널 수(없으면 생략). 파일은 fp16.",
+  "models": [
+    {
+      "id": "water",
+      "dir": "water_v2_64ca69d341",
+      "name": "Water",
+      "sr": 44100,
+      "hop": 2048,
+      "latent": 16,
+      "compression": 128,
+      "mb": 61,
+      "noise": { "decode": 128 }
+    },
+    {
+      "id": "artifact",
+      "dir": "artifact_onnx_3dcaecfc8c",
+      "name": "Artifact",
+      "sr": 44100,
+      "hop": 2048,
+      "latent": 8,
+      "compression": 256,
+      "mb": 10,
+      "noise": { "encode": 128, "decode": 120 },
+      "note": "noise-synth 제거 export · 4.8M params — 다른 모델보다 얇게 들림"
+    },
+    {
+      "id": "biomech",
+      "dir": "BIOMECH_1_v2_fded3c32dd",
+      "name": "Biomech",
+      "sr": 44100,
+      "hop": 2048,
+      "latent": 16,
+      "compression": 128,
+      "mb": 61,
+      "noise": { "decode": 128 }
+    },
+    {
+      "id": "budha",
+      "dir": "Budha_v2_fded3c32dd_fidelity_0.95",
+      "name": "Budha",
+      "sr": 44100,
+      "hop": 2048,
+      "latent": 16,
+      "compression": 128,
+      "mb": 61,
+      "noise": { "decode": 128 }
+    },
+    {
+      "id": "pad",
+      "dir": "pad_soundscape1_v2_wassertein_6days_24574138f3",
+      "name": "Pad Soundscape",
+      "sr": 44100,
+      "hop": 2048,
+      "latent": 128,
+      "compression": 16,
+      "mb": 57,
+      "noise": {}
+    }
+  ],
+  "pending": {
+    "note": "v1 noise-synth(view_as_complex)로 decode 변환 불가. 원본 .ckpt에서 NoiseGenerator 끄고 재export하면 해결.",
+    "models": ["artifact_v1", "Drum5_v1_3439536bab", "stylized1_v1_2_3439536bab", "janus_v1_52b8da0a90_best"]
+  }
+}

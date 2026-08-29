@@ -1,0 +1,113 @@
+{
+  "version": "3.0",
+  "lastUpdated": "2026-08-27T13:29:34.162Z",
+  "activeFeatures": [
+    "raveModel",
+    "scratchpad"
+  ],
+  "primaryFeature": "raveModel",
+  "features": {
+    "raveModel": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-27T12:54:01.991Z",
+        "lastUpdated": "2026-08-27T13:19:24.796Z"
+      },
+      "lastFile": "/Users/gyuchulmoon/pebblestoclouds_onWeb/raveModel/convert_rave_onnx.py"
+    },
+    "scratchpad": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-08-27T13:29:34.161Z",
+        "lastUpdated": "2026-08-27T13:29:34.161Z"
+      },
+      "lastFile": "/private/tmp/claude-501/-Users-gyuchulmoon-pebblestoclouds-onWeb/3b8d745f-159e-4e0e-b481-6f46e917ecc3/scratchpad/genreport.py"
+    }
+  },
+  "pipeline": {
+    "currentPhase": 1,
+    "level": "Dynamic",
+    "phaseHistory": []
+  },
+  "session": {
+    "startedAt": "2026-08-27T12:28:21.654Z",
+    "onboardingCompleted": false,
+    "lastActivity": "2026-08-27T13:29:34.162Z"
+  },
+  "history": [
+    {
+      "timestamp": "2026-08-27T12:54:01.991Z",
+      "feature": "raveModel",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-27T12:55:27.453Z",
+      "feature": "raveModel",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-27T13:07:10.743Z",
+      "feature": "raveModel",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-27T13:07:17.988Z",
+      "feature": "raveModel",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-27T13:10:12.885Z",
+      "feature": "raveModel",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-27T13:19:19.482Z",
+      "feature": "raveModel",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-27T13:19:24.796Z",
+      "feature": "raveModel",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-08-27T13:29:34.162Z",
+      "feature": "scratchpad",
+      "phase": "do",
+      "action": "updated"
+    }
+  ],
+  "stateMachine": {
+    "defaultWorkflow": "default",
+    "activeWorkflows": {},
+    "totalTransitions": 0
+  },
+  "automation": {
+    "globalLevel": 2,
+    "trustScore": 40,
+    "pendingApprovals": 0,
+    "lastGateResult": null
+  },
+  "team": {
+    "enabled": true,
+    "stateFile": ".bkit/runtime/agent-state.json",
+    "eventsFile": ".bkit/runtime/agent-events.jsonl"
+  }
+}

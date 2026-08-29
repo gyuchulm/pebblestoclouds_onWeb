@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pebbles to Clouds — on Web</title>
+<meta name="description" content="A browser instrument built on the RAVE autoencoder. Speak or drop a sample; hear it re-made by a model trained on natural sound.">
+<link rel="stylesheet" href="./fonts/pretendard.css">
+<style>
+/* ── faces ─────────────────────────────────────────────────────────────── */
+@font-face{font-family:'Archivo';font-weight:400 700;font-stretch:100% 125%;font-display:swap;
+  src:url('./fonts/archivo-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Archivo';font-weight:400 700;font-stretch:100% 125%;font-display:swap;
+  src:url('./fonts/archivo-latin-ext.woff2') format('woff2');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'IBM Plex Mono';font-weight:400;font-display:swap;
+  src:url('./fonts/plexmono-400-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;font-display:swap;
+  src:url('./fonts/plexmono-500-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* ── tokens (inherited from gyuchulmoon.com v2) ────────────────────────── */
+:root{
+  --paper:#fcfbf8; --paper-2:#fbfaf7;
+  --ink:#131310; --ink-2:#6e6c64; --ink-3:#9b998f; --ink-prose:#25251f;
+  --rule:#e1dfd7; --rule-2:#cdcabf;
+  --accent:#7fff07;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo',sans-serif;
+  --display:'Archivo','Pretendard Variable',system-ui,sans-serif;
+  --ease:cubic-bezier(.22,.61,.36,1); --dur:180ms;
+  --gutter:clamp(20px,5vw,64px);
+  --measure:68ch;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:16px; line-height:1.55;
+  font-synthesis-weight:none; -webkit-font-smoothing:antialiased;
+}
+a{color:inherit}
+::selection{background:var(--accent);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;left:-9999px}
+/* display:none inputs ignore .click() in some browsers — hide it visually instead */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip:focus{left:var(--gutter);top:12px;z-index:99;background:var(--accent);padding:8px 12px;font-family:var(--mono);font-size:.75rem}
+
+/* ── shell ─────────────────────────────────────────────────────────────── */
+.wrap{max-width:1180px;margin:0 auto;padding:0 var(--gutter)}
+.rule{border:0;border-top:1px solid var(--rule)}
+
+header.top{
+  position:sticky;top:0;z-index:20;background:var(--paper);
+  border-bottom:1px solid var(--rule);
+}
+/* baseline keeps wordmark and nav on one line; padding does the centring
+   (a fixed height with baseline alignment dumps all the slack below) */
+header.top .wrap{display:flex;align-items:baseline;gap:20px;padding-top:16px;padding-bottom:15px}
+.mark{font-family:var(--display);font-weight:600;font-stretch:118%;font-size:.9rem;letter-spacing:.005em;white-space:nowrap}
+.mark em{font-style:normal;color:var(--ink-3);font-weight:400}
+header.top nav{margin-left:auto;display:flex;gap:18px;font-family:var(--mono);font-size:.75rem;color:var(--ink-2)}
+header.top nav a{text-decoration:none;padding:2px 4px;transition:background var(--dur) var(--ease)}
+header.top nav a:hover{background:var(--accent);color:var(--ink)}
+
+/* ── hero ──────────────────────────────────────────────────────────────── */
+.hero{padding:clamp(26px,4.5vw,52px) 0 clamp(26px,3.5vw,40px)}
+.hero h1{
+  font-family:var(--display);font-weight:600;font-stretch:112%;
+  font-size:clamp(2.4rem,1.2rem+5vw,5.4rem);line-height:.98;letter-spacing:-.018em;
+  max-width:14ch;
+}
+.hero h1 span{display:block;color:var(--ink-3);font-weight:400;font-stretch:100%}
+.hero .lede{
+  margin-top:clamp(16px,2.2vw,24px);max-width:52ch;
+  font-size:clamp(1rem,.94rem+.3vw,1.16rem);color:var(--ink-prose);line-height:1.5;
+}
+.stamp{
+  margin-top:18px;display:flex;flex-wrap:wrap;gap:6px 20px;
+  font-family:var(--mono);font-size:.72rem;color:var(--ink-3);
+  text-transform:uppercase;letter-spacing:.07em;
+}
+
+/* ── section frame ─────────────────────────────────────────────────────── */
+section{padding:clamp(40px,6vw,72px) 0;border-top:1px solid var(--rule)}
+.shead{display:flex;align-items:baseline;gap:14px;margin-bottom:clamp(24px,3.5vw,40px)}
+.shead .n{font-family:var(--mono);font-size:.72rem;color:var(--accent-ink,var(--ink-3));letter-spacing:.08em}
+.shead h2{font-family:var(--mono);font-weight:500;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
+.shead .hint{margin-left:auto;font-family:var(--mono);font-size:.7rem;color:var(--ink-3)}
+
+/* ── step ──────────────────────────────────────────────────────────────── */
+.step{display:grid;grid-template-columns:88px minmax(0,1fr);gap:0 24px;padding:22px 0;border-top:1px solid var(--rule)}
+.step:first-of-type{border-top:0}
+.step > .lbl{font-family:var(--mono);font-size:.7rem;color:var(--ink-3);letter-spacing:.09em;text-transform:uppercase;padding-top:3px}
+
+/* ── model index ───────────────────────────────────────────────────────── */
+.models{list-style:none}
+.models li{border-bottom:1px solid var(--rule)}
+.models li:first-child{border-top:1px solid var(--rule)}
+.models button{
+  width:100%;display:grid;align-items:center;gap:14px;
+  grid-template-columns:9px minmax(0,1fr) auto;
+  background:none;border:0;padding:11px 6px 11px 0;cursor:pointer;
+  font:inherit;color:inherit;text-align:left;
+}
+.models .dot{width:5px;height:5px;border-radius:50%;background:var(--rule-2);justify-self:center;
+  transition:transform var(--dur) var(--ease),background var(--dur) var(--ease)}
+.models .nm{font-family:var(--display);font-weight:500;font-stretch:106%;font-size:1.02rem;
+  transition:letter-spacing var(--dur) var(--ease)}
+.models .spec{font-family:var(--mono);font-size:.7rem;color:var(--ink-3);white-space:nowrap;letter-spacing:.02em}
+.models button:hover .dot,.models button:focus-visible .dot{background:var(--accent);transform:scale(1.9)}
+.models button:hover .nm{letter-spacing:.012em}
+.models li[aria-current="true"] .dot{background:var(--accent);transform:scale(2.2)}
+.models li[aria-current="true"] .nm{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.models li[data-ready="false"] .nm{color:var(--ink-3)}
+.models li[data-ready="false"] .spec::after{content:" · 준비 중";color:var(--ink-3)}
+
+/* ── controls ──────────────────────────────────────────────────────────── */
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.btn{
+  font-family:var(--mono);font-size:.74rem;letter-spacing:.05em;text-transform:uppercase;
+  background:none;color:var(--ink);border:1px solid var(--rule-2);
+  padding:9px 15px;cursor:pointer;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease);
+}
+.btn:hover:not(:disabled){background:var(--accent);border-color:var(--ink)}
+.btn:disabled{color:var(--ink-3);border-color:var(--rule);cursor:not-allowed}
+.btn.rec[data-on="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.go{border-color:var(--ink);font-weight:500}
+
+/* ── particle field ────────────────────────────────────────────────────── */
+.field{margin-top:16px;position:relative;background:var(--paper-2);border:1px solid var(--rule)}
+.field canvas{display:block;width:100%;height:96px}
+/* pebbles and clouds must not be twins — the mass gets the room */
+.field.wide canvas{height:140px}
+/* the latent is a data band, not a colour field — it stays quiet */
+.field.latent{border-color:var(--rule-2)}
+.field.latent canvas{height:66px;image-rendering:pixelated}
+.field .cap{
+  position:absolute;left:0;bottom:0;
+  font-family:var(--mono);font-size:.66rem;color:var(--ink-3);letter-spacing:.05em;
+  padding:3px 9px 5px;background:var(--paper-2);pointer-events:none;
+}
+.field .cap b{font-weight:400;color:var(--ink-2)}
+
+.status{margin-top:12px;font-family:var(--mono);font-size:.71rem;color:var(--ink-2);
+  min-height:1.4em;display:flex;gap:8px;align-items:baseline}
+.status .tick{color:var(--ink-3)}
+.status[data-err="true"]{color:#a8341c}
+.bar{margin-top:8px;height:2px;background:var(--rule);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width 140ms linear}
+
+/* ── prose ─────────────────────────────────────────────────────────────── */
+.prose{max-width:var(--measure);color:var(--ink-prose)}
+.prose p{margin-bottom:1.1em}
+.prose p:last-child{margin-bottom:0}
+.prose[lang="ko"]{font-size:.96rem;line-height:1.72}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:clamp(28px,4vw,56px)}
+.two h3{font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:400;margin-bottom:14px}
+
+dl.colophon{font-family:var(--mono);font-size:.74rem;line-height:1.7}
+dl.colophon div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid var(--rule)}
+dl.colophon dt{color:var(--ink-3);letter-spacing:.04em}
+dl.colophon dd{color:var(--ink-2)}
+dl.colophon a{color:var(--ink)}
+dl.colophon a:hover{background:var(--accent)}
+
+footer{border-top:1px solid var(--rule);padding:26px 0 44px;
+  font-family:var(--mono);font-size:.7rem;color:var(--ink-3);
+  display:flex;flex-wrap:wrap;gap:10px 24px}
+footer a{text-decoration:none}
+footer a:hover{background:var(--accent);color:var(--ink)}
+footer .r{margin-left:auto}
+
+@media (max-width:640px){
+  .step{grid-template-columns:1fr;gap:10px}
+  .step > .lbl{padding-top:0}
+  .models button{grid-template-columns:9px minmax(0,1fr);gap:10px}
+  .models .spec{grid-column:2;font-size:.66rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#player">Skip to the instrument</a>
+
+<header class="top">
+  <div class="wrap">
+    <span class="mark">Pebbles to Clouds <em>— on Web</em></span>
+    <nav>
+      <a href="#player">Instrument</a>
+      <a href="#about">About</a>
+      <a href="https://gyuchulmoon.com" target="_blank" rel="noopener">Index&nbsp;↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Pebbles<span>to Clouds</span></h1>
+      <p class="lede">
+        A browser instrument built on the RAVE autoencoder. Speak, or drop a sample —
+        it is taken apart into particles and re-assembled by a model trained on natural sound.
+        Nothing leaves your device.
+      </p>
+      <div class="stamp">
+        <span>RAVE Autoencoder</span><span>2023 —</span>
+        <span>Runs in-browser</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── instrument ──────────────────────────────────────────────────── -->
+  <section id="player">
+    <div class="wrap">
+      <div class="shead">
+        <span class="n">01</span><h2>Instrument</h2>
+        <span class="hint">audio stays local</span>
+      </div>
+
+      <div class="step">
+        <span class="lbl">Model</span>
+        <div>
+          <ul class="models" id="models" role="listbox" aria-label="Model"></ul>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="lbl">Source</span>
+        <div>
+          <div class="btnrow">
+            <button class="btn rec" id="rec" data-on="false">● Record</button>
+            <button class="btn" id="pick">Upload</button>
+            <button class="btn" id="demo">◆ Use a sample</button>
+            <button class="btn" id="playIn" disabled>▶ Play</button>
+            <input type="file" id="file" accept="audio/*" class="vh">
+          </div>
+          <div class="field">
+            <canvas id="cvIn" aria-label="Input waveform, drawn as particles"></canvas>
+            <span class="cap" id="capIn"><b>pebbles</b> — no input yet</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="lbl">Latent</span>
+        <div>
+          <div class="field latent">
+            <canvas id="cvLat" aria-label="The compressed latent representation"></canvas>
+            <span class="cap" id="capLat"><b>latent</b> — nothing encoded yet</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="lbl">Output</span>
+        <div>
+          <div class="btnrow">
+            <button class="btn go" id="go" disabled>→ Transform</button>
+            <button class="btn" id="playOut" disabled>▶ Play</button>
+            <button class="btn" id="dl" disabled>↓ WAV</button>
+          </div>
+          <div class="field wide">
+            <canvas id="cvOut" aria-label="Output waveform, drawn as particles"></canvas>
+            <span class="cap" id="capOut"><b>clouds</b> — nothing yet</span>
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite"><span class="tick">›</span><span id="statusTxt">Pick a model to begin.</span></p>
+          <div class="bar"><i id="bar"></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── about ───────────────────────────────────────────────────────── -->
+  <section id="about">
+    <div class="wrap">
+      <div class="shead"><span class="n">02</span><h2>About</h2></div>
+      <div class="two">
+        <div>
+          <h3>English</h3>
+          <div class="prose" lang="en">
+            <p>» Pebbles to Clouds_on Web « extends the solo exhibition » Pebbles to Clouds «
+            presented at Art Space Boan in 2019, which explored the idea of <em>particles of sound</em>
+            through systems built on the motility of objects in nature.</p>
+            <p>Here sound is again treated as a particle. Existing natural sounds — and sounds
+            that behave like deliberately learned noise, non-linear in character — are trained and
+            re-shaped through RAVE (Real-time Variational Autoencoder). Rather than borrowing
+            sounds from nature directly, the work explores sound composed by a machine, and asks
+            about the morphological make-up of sound through reconstruction at several levels.</p>
+            <p>In AI, audio lags far behind image. Vision generally computes planes in 2D and
+            layers; audio must hold frequency and time together and calculate at many levels at
+            once. The harder problem is that our ears are unforgiving of the unusual — noise,
+            glitches, heterogeneity — so building datasets, training, and using what was trained
+            all carry a higher barrier than the visual equivalent.</p>
+            <p>This project does not claim to solve that, nor to celebrate technical reach or
+            structural complexity. Through the medium of the web it widens access, while listening
+            for an immeasurable rhythm made and synthesised by nature — the possibility of a
+            <em>second order of nature</em>.</p>
+          </div>
+        </div>
+        <div>
+          <h3>한국어</h3>
+          <div class="prose" lang="ko">
+            <p>Pebbles to Clouds_on Web은 2019년 보안여관에서 진행한 개인전 » Pebbles to Clouds «의
+            연장선에서, 소리가 가지는 입자성과 이를 매개하는 시스템적 접근을 통해 음악의 생성과
+            청취의 경험을 탐색하는 프로젝트이다.</p>
+            <p>소리를 입자로 보고 접근하는 방법, 그리고 인공지능이라는 하나의 시스템을 활용해
+            기존에 존재하는 자연의 소리들, 의도적으로 학습된 노이즈와 비슷한 양상을 보이는 소리들,
+            비선형적인 음악적 구성을 가진 음악들을 학습시키고, RAVE를 통해 그 변화와 음악적 구성의
+            가능성을 탐색한다. 자연의 소리를 그대로 차용하기보다, 인공지능을 통해 구성되는 소리를
+            탐색하고 다양한 층위의 재구성을 통해 소리의 형태적 구성에 대해 질문한다.</p>
+            <p>오디오 분야는 비주얼과 달리 발전 속도가 현저히 느리다. 2D와 레이어로 표현되는 평면의
+            계산과 달리 오디오는 주파수와 시간성을 함께 고려하며 여러 층위의 계산을 요구한다. 또한
+            우리의 귀는 노이즈나 이질적인 소리에 민감하기에, 데이터셋을 만들고 학습시키고 활용하는
+            일이 상대적으로 어렵다.</p>
+            <p>이 작업은 기술의 외연적 확장이나 구조의 복잡성을 강조하기보다, 웹이라는 매체를 통해
+            접근성을 높이는 동시에, 인공지능으로 구현된 자연의 소리들이 만들어내는 측정할 수 없는
+            리듬, 두 번째 자연의 가능성을 탐색하기 위해 기획·제작되었다.</p>
+          </div>
+        </div>
+      </div>
+
+      <dl class="colophon" style="margin-top:clamp(32px,4vw,52px)">
+        <div><dt>Artist</dt><dd>Gyuchul Moon</dd></div>
+        <div><dt>Medium</dt><dd>AI + Web Audio</dd></div>
+        <div><dt>System</dt><dd>RAVE — Real-time Variational Autoencoder, ONNX Runtime Web</dd></div>
+        <div><dt>Year</dt><dd>2023 —</dd></div>
+        <div><dt>Support</dt><dd>Art Council Korea</dd></div>
+        <div><dt>Preceded by</dt><dd>» Pebbles to Clouds «, Art Space Boan, Seoul, 2019 / 2021</dd></div>
+        <div><dt>Index</dt><dd><a href="https://gyuchulmoon.com" target="_blank" rel="noopener">gyuchulmoon.com ↗</a></dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap" style="display:flex;flex-wrap:wrap;gap:10px 24px;width:100%">
+    <span>© <span id="yr">2026</span> Gyuchul Moon</span>
+    <span>Sound as particle · second order of nature</span>
+    <span class="r"><a href="https://instagram.com/qfemond.xyz_" target="_blank" rel="noopener">Instagram ↗</a></span>
+  </div>
+</footer>
+
+<script type="module">
+/* ══ Pebbles to Clouds — instrument shell ═══════════════════════════════
+   Audio in/out, particle drawing, model index. The RAVE inference call is
+   isolated in transform() — wiring ONNX Runtime Web touches nothing else.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+const $ = s => document.querySelector(s);
+document.getElementById('yr').textContent = new Date().getFullYear();
+
+const ui = {
+  models:$('#models'), rec:$('#rec'), pick:$('#pick'), file:$('#file'), demo:$('#demo'),
+  playIn:$('#playIn'), go:$('#go'), playOut:$('#playOut'), dl:$('#dl'),
+  cvIn:$('#cvIn'), cvOut:$('#cvOut'), cvLat:$('#cvLat'),
+  capIn:$('#capIn'), capOut:$('#capOut'), capLat:$('#capLat'),
+  status:$('#status'), statusTxt:$('#statusTxt'), bar:$('#bar'),
+};
+
+let ac, current = null, inBuf = null, outBuf = null, node = null;
+const actx = () => (ac ??= new (window.AudioContext || window.webkitAudioContext)());
+
+function say(msg, err = false){ ui.statusTxt.textContent = msg; ui.status.dataset.err = err; }
+function progress(p){ ui.bar.style.width = (p == null ? 0 : Math.round(p * 100)) + '%'; }
+
+/* ── particle field ────────────────────────────────────────────────────
+   Amplitude becomes density, never height: the input reads as discrete
+   grains (pebbles), the output as a diffuse mass (clouds). The transform
+   is animated as the passage between them — the title, literally.
+   ───────────────────────────────────────────────────────────────────── */
+const PEBBLE = { dots:7,  r:1.35, alpha:.74, gap:3.4 };
+const CLOUD  = { dots:17, r:.85,  alpha:.40, gap:2.0 };
+const ACCENT = '#7fff07';
+const still  = matchMedia('(prefers-reduced-motion: reduce)');
+const lerp   = (a, b, t) => a + (b - a) * t;
+const colsFor = (cv, gap) => Math.max(60, Math.floor(cv.clientWidth / gap));
+
+function plane(cv, rule){
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr || cv.height !== h * dpr){ cv.width = w * dpr; cv.height = h * dpr; }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  if (rule){ g.strokeStyle = '#e1dfd7'; g.beginPath(); g.moveTo(0, h/2); g.lineTo(w, h/2); g.stroke(); }
+  return { g, w, h };
+}
+
+/* column peaks, cached — recomputing per animation frame is not free */
+function amps(buf, cols){
+  const a = new Float32Array(cols);
+  if (!buf) return a;
+  const d = buf.getChannelData(0), per = Math.floor(d.length / cols) || 1;
+  for (let c = 0; c < cols; c++){
+    let peak = 0;
+    const s = c * per, e = Math.min(s + per, d.length);
+    for (let i = s; i < e; i++){ const v = Math.abs(d[i]); if (v > peak) peak = v; }
+    a[c] = Math.min(1, Math.pow(peak, .62));            // perceptual lift
+  }
+  return a;
+}
+
+function grains(cv, a, st, head){
+  const { g, w, h } = plane(cv, true);
+  if (a){
+    g.fillStyle = `rgba(19,19,16,${st.alpha})`;
+    let seed = 1;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let c = 0; c < a.length; c++){
+      const v = a[c], n = Math.round(v * st.dots), x = (c + .5) / a.length * w;
+      for (let k = 0; k < n; k++){
+        const y = h/2 + (rnd() * 2 - 1) * v * (h/2 - 4);
+        g.beginPath(); g.arc(x, y, st.r, 0, 6.2832); g.fill();
+      }
+    }
+  }
+  if (head != null){                                    // playback position
+    g.strokeStyle = ACCENT; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(head * w, 0); g.lineTo(head * w, h); g.stroke();
+  }
+}
+
+/* ── the latent ────────────────────────────────────────────────────────
+   RAVE's whole claim is that the sound survives this bottleneck. Showing
+   it is the honest thing: green is what the machine holds, ink is the
+   sound on either side of it. 5s of audio becomes ~108 columns.
+   ───────────────────────────────────────────────────────────────────── */
+let lastZ = null;
+const latCv = document.createElement('canvas');
+
+function drawLatent(){
+  const { g, w, h } = plane(ui.cvLat, false);
+  if (!lastZ) return;
+  const [, C, L] = lastZ.dims, d = lastZ.data;
+  let m = 1e-9;
+  for (let i = 0; i < d.length; i++){ const v = Math.abs(d[i]); if (v > m) m = v; }
+
+  latCv.width = L; latCv.height = C;
+  const lg = latCv.getContext('2d'), img = lg.createImageData(L, C);
+  for (let c = 0; c < C; c++) for (let t = 0; t < L; t++){
+    const i = (c * L + t) * 4;
+    const a = Math.pow(Math.abs(d[c * L + t] / m), 1.7);  // gamma kills the mush
+    const hot = a > .5;                                    // accent only at the peaks
+    img.data[i]     = hot ? 127 : 19;
+    img.data[i + 1] = hot ? 255 : 19;
+    img.data[i + 2] = hot ? 7   : 16;
+    img.data[i + 3] = Math.min(210, a * 210);
+  }
+  lg.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = false;                      // cells, not a gradient
+  g.drawImage(latCv, 0, 0, w, h);
+}
+
+let ampIn = null, ampOut = null;
+function recompute(){
+  ampIn  = inBuf  ? amps(inBuf,  colsFor(ui.cvIn,  PEBBLE.gap)) : null;
+  ampOut = outBuf ? amps(outBuf, colsFor(ui.cvOut, CLOUD.gap))  : null;
+}
+const drawIn  = head => grains(ui.cvIn,  ampIn,  PEBBLE, head);
+const drawOut = head => grains(ui.cvOut, ampOut, CLOUD,  head);
+const redraw  = () => { recompute(); drawIn(); drawOut(); drawLatent(); };
+addEventListener('resize', redraw);
+
+/* pebbles → clouds: grains multiply, shrink and diffuse into the mass */
+function morph(){
+  if (still.matches || !inBuf || !outBuf) return drawOut();
+  const cols = colsFor(ui.cvOut, CLOUD.gap);
+  const from = amps(inBuf, cols), to = amps(outBuf, cols);
+  const a = new Float32Array(cols), t0 = performance.now(), D = 760;
+  (function tick(){
+    const t = Math.min(1, (performance.now() - t0) / D);
+    const e = t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+    for (let i = 0; i < cols; i++) a[i] = lerp(from[i], to[i], e);
+    grains(ui.cvOut, a, {
+      dots:  Math.round(lerp(PEBBLE.dots,  CLOUD.dots,  e)),
+      r:     lerp(PEBBLE.r,     CLOUD.r,     e),
+      alpha: lerp(PEBBLE.alpha, CLOUD.alpha, e),
+    });
+    if (t < 1) requestAnimationFrame(tick); else drawOut();
+  })();
+}
+
+const secs = b => b ? b.duration.toFixed(2) + 's' : '—';
+
+/* ── model index ───────────────────────────────────────────────────────── */
+let manifest = { base:'', models:[] };
+try {
+  manifest = await (await fetch('./models.json')).json();
+} catch { say('models.json을 읽지 못했습니다.', true); }
+
+manifest.models.forEach((m, i) => {
+  const ready = !!m.dir;
+  const spec = [
+    m.latent ? 'latent ' + m.latent : null,
+    m.compression ? m.compression + '×' : null,
+    m.mb ? m.mb + ' MB' : null,
+  ].filter(Boolean).join(' · ') || '—';
+
+  const li = document.createElement('li');
+  li.dataset.ready = ready;
+  li.setAttribute('role', 'option');
+  li.setAttribute('aria-current', 'false');
+  li.innerHTML = `<button type="button">
+      <span class="dot"></span>
+      <span class="nm">${m.name}</span>
+      <span class="spec">${spec}</span>
+    </button>`;
+  li.querySelector('button').addEventListener('click', () => select(i));
+  ui.models.append(li);
+});
+
+function select(i){
+  current = manifest.models[i];
+  [...ui.models.children].forEach((li, k) => li.setAttribute('aria-current', String(k === i)));
+  ui.go.disabled = !(inBuf && current.dir);
+  say(current.dir
+    ? `${current.name} — ${current.sr / 1000} kHz · ${current.mb} MB on first use, then cached.`
+    : `${current.name}은 아직 준비 중입니다.`);
+}
+
+/* ── input: record ─────────────────────────────────────────────────────── */
+let mr = null, chunks = [];
+ui.rec.addEventListener('click', async () => {
+  if (mr && mr.state === 'recording'){ mr.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    chunks = []; mr = new MediaRecorder(stream);
+    mr.ondataavailable = e => chunks.push(e.data);
+    mr.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      ui.rec.dataset.on = 'false'; ui.rec.textContent = '● Record';
+      await load(new Blob(chunks), 'recording');
+    };
+    mr.start();
+    ui.rec.dataset.on = 'true'; ui.rec.textContent = '■ Stop';
+    say('Recording… speak, then stop.');
+  } catch { say('마이크 권한이 필요합니다.', true); }
+});
+
+/* ── input: upload ─────────────────────────────────────────────────────── */
+/* a visitor with no microphone and no file still gets to hear the thing.
+   mp3 so no browser argues about the container. swap SAMPLE to change it. */
+const SAMPLE = { url:'./audio/sample.mp3', label:'guitar' };
+ui.demo.addEventListener('click', async () => {
+  ui.demo.disabled = true;
+  say('Loading the sample…');
+  try {
+    const r = await fetch(SAMPLE.url);
+    if (!r.ok) throw new Error(`${r.status}`);
+    await load(await r.blob(), SAMPLE.label);
+  } catch (e){ say(`샘플을 불러오지 못했습니다 — ${e.message}`, true); }
+  ui.demo.disabled = false;
+});
+
+ui.pick.addEventListener('click', () => ui.file.click());
+ui.file.addEventListener('change', e => { const f = e.target.files[0]; if (f) load(f, f.name); });
+
+async function load(blob, label){
+  try {
+    inBuf = await actx().decodeAudioData(await blob.arrayBuffer());
+    outBuf = null; lastZ = null; redraw();
+    ui.capIn.innerHTML = `<b>pebbles</b> — ${label} · ${secs(inBuf)} · ${inBuf.sampleRate / 1000} kHz`;
+    ui.capOut.innerHTML = '<b>clouds</b> — nothing yet';
+    ui.capLat.innerHTML = '<b>latent</b> — nothing encoded yet';
+    ui.playIn.disabled = false; ui.playOut.disabled = ui.dl.disabled = true;
+    ui.go.disabled = !(current && current.dir);
+    say(current ? 'Ready to transform.' : 'Now pick a model.');
+  } catch (e) {
+    // never swallow this — the format is usually the reason and only the
+    // browser knows which codec it refused
+    say(`${label} — 디코드 실패 · ${blob.type || 'type 없음'} · ${(blob.size / 1024).toFixed(0)} KB · ${e.name}: ${e.message}`, true);
+  }
+}
+
+/* the field itself is a drop target — one less thing that can go wrong */
+const drop = ui.cvIn.parentElement;
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.style.borderColor = 'var(--accent)';
+}));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => {
+  e.preventDefault(); drop.style.borderColor = '';
+}));
+drop.addEventListener('drop', e => {
+  const f = e.dataTransfer?.files?.[0];
+  if (f) load(f, f.name); else say('파일을 읽지 못했습니다.', true);
+});
+
+/* ── playback ──────────────────────────────────────────────────────────── */
+let raf = 0;
+function play(buf, drawer){
+  if (!buf) return;
+  try { node?.stop(); } catch {}
+  cancelAnimationFrame(raf);
+  node = actx().createBufferSource();
+  node.buffer = buf; node.connect(actx().destination);
+  const t0 = actx().currentTime;
+  node.start();
+  const stop = () => { cancelAnimationFrame(raf); drawer(); };
+  node.onended = stop;
+  if (still.matches) return;
+  (function tick(){                                     // an accent hairline
+    const p = (actx().currentTime - t0) / buf.duration; // walks the field
+    if (p >= 1) return stop();
+    drawer(p);
+    raf = requestAnimationFrame(tick);
+  })();
+}
+ui.playIn.addEventListener('click', () => play(inBuf, drawIn));
+ui.playOut.addEventListener('click', () => play(outBuf, drawOut));
+
+/* ── inference ─────────────────────────────────────────────────────────
+   ONNX Runtime Web, WASM execution provider only. WebGPU is NOT usable
+   here — its kernels for SplitToSequence / SequenceAt / ScatterND are
+   missing and the RAVE decoders need all three.
+   ───────────────────────────────────────────────────────────────────── */
+const MAX_SECONDS = 20;
+let ort = null, sessions = new Map();
+
+async function loadORT(){
+  if (ort) return ort;
+  ort = await import('./vendor/ort/ort.wasm.min.mjs');
+  ort.env.wasm.wasmPaths = new URL('./vendor/ort/', location.href).href;
+  ort.env.wasm.numThreads = 1;          // no COOP/COEP; RTF 15–50x is plenty
+  ort.env.logLevel = 'error';
+  return ort;
+}
+
+/* fetch with a real progress figure so a 60 MB model is not a blank wait */
+async function fetchBytes(url, onProgress){
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} — ${url.split('/').pop()}를 받지 못했습니다.`);
+  const total = +res.headers.get('content-length') || 0;
+  if (!total || !res.body) return new Uint8Array(await res.arrayBuffer());
+  const out = new Uint8Array(total);
+  const reader = res.body.getReader();
+  let at = 0;
+  for(;;){
+    const { done, value } = await reader.read();
+    if (done) break;
+    out.set(value, at); at += value.length;
+    onProgress?.(at / total, at, total);
+  }
+  return out;
+}
+
+async function session(model, part, onProgress){
+  const key = `${model.id}:${part}`;
+  if (sessions.has(key)) { onProgress?.(1); return sessions.get(key); }
+  const rt = await loadORT();
+  const bytes = await fetchBytes(`${manifest.base}/${model.dir}/${part}.onnx`, (p, a, t) => {
+    onProgress?.(p);
+    say(`${model.name} ${part} — ${(a / 1048576).toFixed(1)} / ${(t / 1048576).toFixed(1)} MB`);
+  });
+  const s = await rt.InferenceSession.create(bytes, {
+    executionProviders:['wasm'], graphOptimizationLevel:'all',
+  });
+  sessions.set(key, s);
+  return s;
+}
+
+/* the graphs take noise as an explicit input, so nothing depends on a
+   RandomNormalLike kernel at runtime — we generate it here. */
+const audioInput = s => s.inputNames.find(n => !/^noise/i.test(n));
+const noiseInputs = s => s.inputNames.filter(n => /^noise/i.test(n));
+
+function randn(n){
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i += 2){
+    const u = Math.max(Math.random(), 1e-9), v = Math.random();
+    const r = Math.sqrt(-2 * Math.log(u));
+    a[i] = r * Math.cos(6.283185307 * v);
+    if (i + 1 < n) a[i + 1] = r * Math.sin(6.283185307 * v);
+  }
+  return a;
+}
+function feedNoise(feeds, s, ch, frames, rt){
+  if (!ch) return;
+  for (const nm of noiseInputs(s))
+    feeds[nm] = new rt.Tensor('float32', randn(ch * frames), [1, ch, frames]);
+}
+
+/* mic gives 48 kHz, files give anything — the models want their own rate, mono */
+async function toMono(buf, sr){
+  if (buf.sampleRate === sr && buf.numberOfChannels === 1) return buf.getChannelData(0);
+  const off = new OfflineAudioContext(1, Math.ceil(buf.duration * sr), sr);
+  const src = off.createBufferSource();
+  src.buffer = buf; src.connect(off.destination); src.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+
+async function transform(buf, model, onProgress){
+  const rt = await loadORT();
+  if (buf.duration > MAX_SECONDS)
+    throw new Error(`입력이 ${buf.duration.toFixed(1)}초입니다 — ${MAX_SECONDS}초 이하로 잘라주세요.`);
+
+  const mono = await toMono(buf, model.sr);
+  const frames = Math.floor(mono.length / model.hop);
+  if (frames < 1) throw new Error('입력이 너무 짧습니다.');
+  const n = frames * model.hop;                       // whole latent frames only
+  const x = mono.subarray(0, n);
+
+  const enc = await session(model, 'encode', p => onProgress?.(p * .42));
+  say(`${model.name} — encoding…`);
+  const ef = { [audioInput(enc)]: new rt.Tensor('float32', x.slice(), [1, 1, n]) };
+  feedNoise(ef, enc, model.noise?.encode, frames, rt);
+  const z = (await enc.run(ef))[enc.outputNames[0]];
+  lastZ = z;
+  drawLatent();
+  ui.capLat.innerHTML =
+    `<b>latent</b> — ${z.dims[1]} ch × ${z.dims[2]} frames · ${model.compression}× compression`;
+
+  const dec = await session(model, 'decode', p => onProgress?.(.42 + p * .42));
+  say(`${model.name} — decoding…`);
+  const df = { [audioInput(dec)]: z };
+  feedNoise(df, dec, model.noise?.decode, z.dims[2], rt);
+  const y = (await dec.run(df))[dec.outputNames[0]];
+  onProgress?.(1);
+
+  const len = y.dims[y.dims.length - 1];
+  const out = actx().createBuffer(1, len, model.sr);
+  out.copyToChannel(Float32Array.from(y.data.subarray(0, len)), 0);
+  return out;
+}
+
+ui.go.addEventListener('click', async () => {
+  if (!inBuf || !current) return;
+  ui.go.disabled = true; progress(0);
+  const t0 = performance.now();
+  try {
+    say(`Running ${current.name}…`);
+    outBuf = await transform(inBuf, current, progress);
+    const ms = Math.round(performance.now() - t0);
+    recompute(); drawIn(); morph();
+    ui.capOut.innerHTML = `<b>clouds</b> — ${current.name} · ${secs(outBuf)}`;
+    ui.playOut.disabled = ui.dl.disabled = false;
+    say(`Done in ${ms} ms — ${(inBuf.duration / (ms / 1000)).toFixed(0)}× realtime.`);
+  } catch (e){
+    say(e.message, true);
+  } finally {
+    progress(0); ui.go.disabled = false;
+  }
+});
+
+/* ── download ──────────────────────────────────────────────────────────── */
+ui.dl.addEventListener('click', () => {
+  if (!outBuf) return;
+  const url = URL.createObjectURL(wav(outBuf));
+  const a = document.createElement('a');
+  a.href = url; a.download = `${current.id}-${Date.now()}.wav`; a.click();
+  URL.revokeObjectURL(url);
+});
+
+function wav(buf){
+  const ch = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate;
+  const out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * ch * 2, true); str(8, 'WAVEfmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true);
+  out.setUint32(24, sr, true); out.setUint32(28, sr * ch * 2, true);
+  out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true);
+  str(36, 'data'); out.setUint32(40, n * ch * 2, true);
+  const src = Array.from({ length:ch }, (_, c) => buf.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < n; i++)
+    for (let c = 0; c < ch; c++){
+      const s = Math.max(-1, Math.min(1, src[c][i]));
+      out.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true); o += 2;
+    }
+  return new Blob([out], { type:'audio/wav' });
+}
+
+redraw();
+</script>
+</body>
+</html>

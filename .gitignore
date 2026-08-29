@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+.wrangler/
+
+# 학습된 원본 모델(.ts) — 1.5GB, 저장소에 둘 물건이 아님
+raveModel/*.ts
+
+# 변환 산출물 — convert_rave_onnx.py 로 언제든 재생성되고,
+# 배포본은 이미 R2(models.pebblestoclouds.com)에 올라가 있음
+raveModel/onnx/*.onnx
