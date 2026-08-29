@@ -1,10 +1,19 @@
+# ── node / wrangler ──────────────────────────
 node_modules/
-.DS_Store
 .wrangler/
 
-# 학습된 원본 모델(.ts) — 1.5GB, 저장소에 둘 물건이 아님
+# ── macOS ────────────────────────────────────
+.DS_Store
+
+# ── bkit 세션 상태 ───────────────────────────
+.bkit/
+
+# ── 학습된 원본 모델 ─────────────────────────
+# .ts 원본 9개, 약 750MB. 저장소에 둘 물건이 아니다.
 raveModel/*.ts
 
-# 변환 산출물 — convert_rave_onnx.py 로 언제든 재생성되고,
-# 배포본은 이미 R2(models.pebblestoclouds.com)에 올라가 있음
+# ── 변환 산출물 ──────────────────────────────
+# raveModel/convert_rave_onnx.py 로 언제든 재생성되고,
+# 배포본은 R2(models.pebblestoclouds.com)에 이미 올라가 있다.
+# REPORT.md 와 report.json 은 변환 근거라 추적한다.
 raveModel/onnx/*.onnx
